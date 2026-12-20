@@ -15,18 +15,14 @@ jobs:
       - name: Fix executable permissions for scripts & IL2CPP
         run: |
           chmod +x *.sh 2>/dev/null || true
-          if [ -d "Il2CppOutputProject/IL2CPP/build/deploy_arm64" ]; then
-            chmod +x Il2CppOutputProject/IL2CPP/build/deploy_arm64/* 2>/dev/null || true
-          fi
-          if [ -d "Il2CppOutputProject/IL2CPP/build/deploy_x86_64" ]; then
-            chmod +x Il2CppOutputProject/IL2CPP/build/deploy_x86_64/* 2>/dev/null || true
-          fi
+          find Il2CppOutputProject/IL2CPP/build -type f \( -name "il2cpp*" -o -name "bee_backend" \) -exec chmod +x {} + 2>/dev/null || true
 
       - name: Show Xcode version
         run: xcodebuild -version
 
       - name: Build Unity Xcode Project (Unsigned)
         run: |
+          set -o pipefail
           xcodebuild \
             -project Unity-iPhone.xcodeproj \
             -scheme Unity-iPhone \
@@ -36,7 +32,16 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            CODE_SIGN_ENTITLEMENTS=""
+            CODE_SIGN_ENTITLEMENTS="" \
+            2>&1 | tee xcodebuild.log
+
+      - name: Diagnose build failure
+        if: failure()
+        run: |
+          echo "=== Contents of Release-iphoneos ==="
+          ls -la build/Build/Products/Release-iphoneos/ 2>/dev/null || true
+          echo "=== First errors / failures in xcodebuild.log ==="
+          grep -n -i -E "(error:|fatal error:|failed|Command .* failed|Exception)" xcodebuild.log | head -n 60 || true
 
       - name: Package into unsigned IPA
         run: |
