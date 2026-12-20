@@ -20,6 +20,24 @@ jobs:
       - name: Show Xcode version
         run: xcodebuild -version
 
+      - name: Build GameAssembly first (IL2CPP)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Unity-iPhone.xcodeproj \
+            -target GameAssembly \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CONFIGURATION_BUILD_DIR="$PWD/build/Build/Products/Release-iphoneos" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS="" \
+            2>&1 | tee gameassembly.log
+          echo "=== Release-iphoneos after GameAssembly ==="
+          ls -lh build/Build/Products/Release-iphoneos/
+
       - name: Build Unity Xcode Project (Unsigned)
         run: |
           set -o pipefail
@@ -29,6 +47,7 @@ jobs:
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
+            CONFIGURATION_BUILD_DIR="$PWD/build/Build/Products/Release-iphoneos" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
@@ -39,14 +58,23 @@ jobs:
         if: failure()
         run: |
           echo "=== Contents of Release-iphoneos ==="
-          ls -la build/Build/Products/Release-iphoneos/ 2>/dev/null || true
-          echo "=== First errors / failures in xcodebuild.log ==="
-          grep -n -i -E "(error:|fatal error:|failed|Command .* failed|Exception)" xcodebuild.log | head -n 60 || true
+          ls -lh build/Build/Products/Release-iphoneos/ 2>/dev/null || true
+          echo "=== Tail of gameassembly.log ==="
+          tail -n 60 gameassembly.log 2>/dev/null || true
+          echo "=== Tail of xcodebuild.log ==="
+          tail -n 60 xcodebuild.log 2>/dev/null || true
 
       - name: Package into unsigned IPA
         run: |
+          APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "ERROR: No .app bundle found in build/Build/Products/Release-iphoneos/"
+            ls -la build/Build/Products/Release-iphoneos/
+            exit 1
+          fi
+          echo "Packaging $APP_PATH into unsigned.ipa"
           mkdir -p Payload
-          cp -r build/Build/Products/Release-iphoneos/Unity-iPhone.app Payload/
+          cp -r "$APP_PATH" Payload/
           zip -r unsigned.ipa Payload
 
       - name: Upload IPA artifact
