@@ -28,7 +28,8 @@ jobs:
             -target GameAssembly \
             -configuration Release \
             -sdk iphoneos \
-            -derivedDataPath build \
+            OBJROOT="$PWD/build/Build/Intermediates.noindex" \
+            SYMROOT="$PWD/build/Build/Products" \
             CONFIGURATION_BUILD_DIR="$PWD/build/Build/Products/Release-iphoneos" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
