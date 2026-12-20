@@ -1,5 +1,5 @@
 # Unity iOS Build artifacts & unneeded debug info
-build/
+/build/
 DerivedData/
 *.ipa
 *_BurstDebugInformation_DoNotShip/
