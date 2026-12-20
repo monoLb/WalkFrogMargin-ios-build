@@ -1,0 +1,8 @@
+# Unity iOS Build artifacts & unneeded debug info
+build/
+DerivedData/
+*.ipa
+*_BurstDebugInformation_DoNotShip/
+.DS_Store
+*.xcuserstate
+xcuserdata/

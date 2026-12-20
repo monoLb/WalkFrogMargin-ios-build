@@ -1,0 +1,51 @@
+name: Build Unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout code (with Git LFS)
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Fix executable permissions for scripts & IL2CPP
+        run: |
+          chmod +x *.sh 2>/dev/null || true
+          if [ -d "Il2CppOutputProject/IL2CPP/build/deploy_arm64" ]; then
+            chmod +x Il2CppOutputProject/IL2CPP/build/deploy_arm64/* 2>/dev/null || true
+          fi
+          if [ -d "Il2CppOutputProject/IL2CPP/build/deploy_x86_64" ]; then
+            chmod +x Il2CppOutputProject/IL2CPP/build/deploy_x86_64/* 2>/dev/null || true
+          fi
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build Unity Xcode Project (Unsigned)
+        run: |
+          xcodebuild \
+            -project Unity-iPhone.xcodeproj \
+            -scheme Unity-iPhone \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGN_ENTITLEMENTS=""
+
+      - name: Package into unsigned IPA
+        run: |
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/Unity-iPhone.app Payload/
+          zip -r unsigned.ipa Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: unity-unsigned-ipa
+          path: unsigned.ipa
